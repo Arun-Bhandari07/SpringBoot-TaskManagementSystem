@@ -3,8 +3,10 @@ package com.app.taskmanagement.services;
 import com.app.taskmanagement.dtos.UserRequest;
 import com.app.taskmanagement.dtos.UserResponse;
 import com.app.taskmanagement.entities.User;
+import com.app.taskmanagement.enums.UserRole;
 import com.app.taskmanagement.exceptions.ResourceNotFoundException;
 import com.app.taskmanagement.repositories.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,9 +16,11 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -36,8 +40,8 @@ public class UserService {
         User user = new User(
                 request.name(),
                 request.email(),
-                request.password(),
-                request.role()
+                passwordEncoder.encode(request.password()),
+                UserRole.USER
         );
         return UserResponse.from(userRepository.save(user));
     }
@@ -47,8 +51,7 @@ public class UserService {
         User user = getUser(id);
         user.setName(request.name());
         user.setEmail(request.email());
-        user.setPassword(request.password());
-        user.setRole(request.role());
+        user.setPassword(passwordEncoder.encode(request.password()));
         return UserResponse.from(userRepository.save(user));
     }
 
