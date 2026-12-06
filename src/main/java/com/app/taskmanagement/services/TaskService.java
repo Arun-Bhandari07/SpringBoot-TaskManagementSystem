@@ -5,6 +5,7 @@ import com.app.taskmanagement.dtos.TaskResponse;
 import com.app.taskmanagement.entities.Category;
 import com.app.taskmanagement.entities.Task;
 import com.app.taskmanagement.entities.User;
+import com.app.taskmanagement.enums.UserRole;
 import com.app.taskmanagement.exceptions.ResourceNotFoundException;
 import com.app.taskmanagement.repositories.CategoryRepository;
 import com.app.taskmanagement.repositories.TaskRepository;
@@ -30,47 +31,64 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public List<TaskResponse> findAll() {
-        return taskRepository.findAll().stream()
-                .map(TaskResponse::from)
-                .toList();
+    public List<TaskResponse> findAll(User currentUser) {
+        List<Task> tasks = isAdmin(currentUser)
+                ? taskRepository.findAll()
+                : taskRepository.findAllByUserId(currentUser.getId());
+        return tasks.stream().map(TaskResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public TaskResponse findById(Long id) {
-        return TaskResponse.from(getTask(id));
+    public TaskResponse findById(Long id, User currentUser) {
+        return TaskResponse.from(getVisibleTask(id, currentUser));
     }
 
     @Transactional
-    public TaskResponse create(TaskRequest request) {
+    public TaskResponse create(TaskRequest request, User currentUser) {
         Task task = new Task();
-        applyRequest(task, request);
+        applyRequest(task, request, currentUser);
         return TaskResponse.from(taskRepository.save(task));
     }
 
     @Transactional
-    public TaskResponse update(Long id, TaskRequest request) {
-        Task task = getTask(id);
-        applyRequest(task, request);
+    public TaskResponse update(Long id, TaskRequest request, User currentUser) {
+        Task task = getVisibleTask(id, currentUser);
+        applyRequest(task, request, currentUser);
         return TaskResponse.from(taskRepository.save(task));
     }
 
     @Transactional
-    public void delete(Long id) {
-        taskRepository.delete(getTask(id));
+    public void delete(Long id, User currentUser) {
+        taskRepository.delete(getVisibleTask(id, currentUser));
     }
 
-    private void applyRequest(Task task, TaskRequest request) {
+    private void applyRequest(Task task, TaskRequest request, User currentUser) {
         task.setTitle(request.title());
         task.setDescription(request.description());
         task.setStatus(request.status());
-        task.setUser(request.userId() != null ? getUser(request.userId()) : null);
+        if (isAdmin(currentUser)) {
+            if (request.userId() != null) {
+                task.setUser(getUser(request.userId()));
+            } else if (task.getUser() == null) {
+                task.setUser(currentUser);
+            }
+        } else {
+            task.setUser(currentUser);
+        }
         task.setCategory(request.categoryId() != null ? getCategory(request.categoryId()) : null);
     }
 
-    private Task getTask(Long id) {
-        return taskRepository.findById(id)
+    private Task getVisibleTask(Long id, User currentUser) {
+        Task task = taskRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        if (!isAdmin(currentUser) && (task.getUser() == null || !task.getUser().getId().equals(currentUser.getId()))) {
+            throw new ResourceNotFoundException("Task not found with id: " + id);
+        }
+        return task;
+    }
+
+    private boolean isAdmin(User user) {
+        return user.getRole() == UserRole.ADMIN;
     }
 
     private User getUser(Long id) {

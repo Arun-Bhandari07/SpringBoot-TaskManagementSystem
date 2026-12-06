@@ -6,6 +6,7 @@ import com.app.taskmanagement.entities.User;
 import com.app.taskmanagement.enums.UserRole;
 import com.app.taskmanagement.exceptions.ResourceNotFoundException;
 import com.app.taskmanagement.repositories.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +32,10 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public UserResponse findById(Long id) {
+    public UserResponse findById(Long id, User currentUser) {
+        if (!isAdmin(currentUser) && !currentUser.getId().equals(id)) {
+            throw new AccessDeniedException("Access denied");
+        }
         return UserResponse.from(getUser(id));
     }
 
@@ -47,17 +51,30 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse update(Long id, UserRequest request) {
+    public UserResponse update(Long id, UserRequest request, User currentUser) {
+        if (!isAdmin(currentUser) && !currentUser.getId().equals(id)) {
+            throw new AccessDeniedException("Access denied");
+        }
         User user = getUser(id);
         user.setName(request.name());
         user.setEmail(request.email());
         user.setPassword(passwordEncoder.encode(request.password()));
+        if (isAdmin(currentUser) && request.role() != null) {
+            user.setRole(request.role());
+        }
         return UserResponse.from(userRepository.save(user));
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, User currentUser) {
+        if (!isAdmin(currentUser) && !currentUser.getId().equals(id)) {
+            throw new AccessDeniedException("Access denied");
+        }
         userRepository.delete(getUser(id));
+    }
+
+    private boolean isAdmin(User user) {
+        return user.getRole() == UserRole.ADMIN;
     }
 
     private User getUser(Long id) {

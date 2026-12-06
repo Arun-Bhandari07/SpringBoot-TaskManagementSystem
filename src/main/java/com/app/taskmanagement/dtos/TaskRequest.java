@@ -1,11 +1,13 @@
 package com.app.taskmanagement.dtos;
 
 import com.app.taskmanagement.enums.TaskStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public record TaskRequest(
-        String title,
+        @NotBlank String title,
         String description,
-        TaskStatus status,
+        @NotNull TaskStatus status,
         Long userId,
         Long categoryId
 ) {

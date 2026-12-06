@@ -2,9 +2,13 @@ package com.app.taskmanagement.controllers;
 
 import com.app.taskmanagement.dtos.UserRequest;
 import com.app.taskmanagement.dtos.UserResponse;
+import com.app.taskmanagement.entities.User;
 import com.app.taskmanagement.services.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,29 +31,36 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<UserResponse> create(@RequestBody UserRequest request) {
+    public ResponseEntity<UserResponse> create(@Valid @RequestBody UserRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.create(request));
     }
 
     @GetMapping
-    public ResponseEntity<List<UserResponse>> findAll() {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserResponse>> findAll(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(userService.findAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<UserResponse> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(userService.findById(id));
+    @PreAuthorize("hasAnyRole('ADMIN','USER')")
+    public ResponseEntity<UserResponse> findById(@PathVariable Long id,
+                                                 @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.findById(id, currentUser));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','USER')")
     public ResponseEntity<UserResponse> update(@PathVariable Long id,
-                                               @RequestBody UserRequest request) {
-        return ResponseEntity.ok(userService.update(id, request));
+                                               @Valid @RequestBody UserRequest request,
+                                               @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.update(id, request, currentUser));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        userService.delete(id);
+    @PreAuthorize("hasAnyRole('ADMIN','USER')")
+    public ResponseEntity<Void> delete(@PathVariable Long id,
+                                       @AuthenticationPrincipal User currentUser) {
+        userService.delete(id, currentUser);
         return ResponseEntity.noContent().build();
     }
 }
